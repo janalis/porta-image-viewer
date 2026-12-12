@@ -90,7 +90,7 @@ final class IdeImageViewerTest extends TestCase
     public function testImageOpensInlineWithHalfBlocksZoomAndPan(): void
     {
         \putenv('PATH=/nonexistent');
-        $project = self::project(['img.png' => $this->twoColorPng(64, height: 64)]);
+        $project = self::project(['img.png' => self::twoColorPng(64, height: 64)]);
 
         $this->runIde(
             $project,
@@ -154,7 +154,7 @@ final class IdeImageViewerTest extends TestCase
     public function testClickingTheStatusBarsZoomHintsZooms(): void
     {
         \putenv('PATH=/nonexistent');
-        $project = self::project(['img.png' => $this->twoColorPng(64, height: 64)]);
+        $project = self::project(['img.png' => self::twoColorPng(64, height: 64)]);
 
         $this->runIde(
             $project,
@@ -192,7 +192,7 @@ final class IdeImageViewerTest extends TestCase
     public function testATrackpadCtrlScrollBurstGlidesWhereASingleNotchSteps(): void
     {
         \putenv('PATH=/nonexistent');
-        $project = self::project(['img.png' => $this->twoColorPng(64, height: 64)]);
+        $project = self::project(['img.png' => self::twoColorPng(64, height: 64)]);
 
         $this->runIde(
             $project,
@@ -232,7 +232,7 @@ final class IdeImageViewerTest extends TestCase
     public function testImageTabSwitchingSavingAndClosingKeepTheEditorSafe(): void
     {
         \putenv('PATH=/nonexistent');
-        $png = $this->twoColorPng(8, height: 4);
+        $png = self::twoColorPng(8, height: 4);
         $project = self::project(['a.php' => "<?php\n// code\n", 'img.png' => $png]);
 
         $this->runIde(
@@ -262,7 +262,7 @@ final class IdeImageViewerTest extends TestCase
                     $this->frame($tui);
                     $this->assertSame('image-viewer', $tui->getFocus()?->getId());
                     // An external change re-decodes on the next poll; garbage keeps the old pixels.
-                    \file_put_contents($project->path('img.png'), $this->twoColorPng(16, height: 2));
+                    \file_put_contents($project->path('img.png'), self::twoColorPng(16, height: 2));
                     \touch($project->path('img.png'), \time() + 2); // force a new disk stamp within the same second
                     $service = Services::resolve($ide, BufferService::class);
                     $service->pollFilesystem();
@@ -288,7 +288,7 @@ final class IdeImageViewerTest extends TestCase
     public function testImageTabGuardsEditorHostedModals(): void
     {
         \putenv('PATH=/nonexistent');
-        $project = self::project(['a.php' => "<?php\n", 'img.png' => $this->twoColorPng(4, height: 4)]);
+        $project = self::project(['a.php' => "<?php\n", 'img.png' => self::twoColorPng(4, height: 4)]);
 
         // With only the image open, the editor-hosted modals refuse with a flash.
         $this->runIde(
@@ -333,7 +333,7 @@ final class IdeImageViewerTest extends TestCase
             // text path's own 2 MB refusal instead).
             '.porta.json' => (string) \json_encode(['plugins' => ['image-viewer' => ['maxBytes' => 30 * 1024 * 1024]]], \JSON_THROW_ON_ERROR),
             'fake.png' => 'not an image at all',
-            'img.png' => $this->twoColorPng(4, height: 4),
+            'img.png' => self::twoColorPng(4, height: 4),
         ]);
         \file_put_contents($project->path('big.png'), \str_repeat('x', 21 * 1024 * 1024));
 
@@ -363,22 +363,10 @@ final class IdeImageViewerTest extends TestCase
         );
     }
 
-    /** PNG bytes for a $width×$height image split vertically: left half red, right half blue. */
-    private function twoColorPng(int $width, int $height): string
-    {
-        $gd = \imagecreatetruecolor($width, $height);
-        \imagefilledrectangle($gd, x1: 0, y1: 0, x2: \intdiv($width, num2: 2) - 1, y2: $height - 1, color: (int) \imagecolorallocate($gd, red: 255, green: 0, blue: 0));
-        \imagefilledrectangle($gd, \intdiv($width, num2: 2), y1: 0, x2: $width - 1, y2: $height - 1, color: (int) \imagecolorallocate($gd, red: 0, green: 0, blue: 255));
-        \ob_start();
-        \imagepng($gd);
-
-        return (string) \ob_get_clean();
-    }
-
     public function testReopeningAChangedImageRefreshesThePixelsImmediately(): void
     {
         \putenv('PATH=/nonexistent');
-        $project = self::project(['img.png' => $this->twoColorPng(64, height: 64), 'a.php' => "<?php\n"]);
+        $project = self::project(['img.png' => self::twoColorPng(64, height: 64), 'a.php' => "<?php\n"]);
 
         $this->runIde(
             $project,
@@ -392,7 +380,7 @@ final class IdeImageViewerTest extends TestCase
                     // the payload refreshes without waiting out the 1s reconciler.
                     $service = Services::resolve($ide, BufferService::class);
                     $service->openFile((string) \realpath($project->path('a.php')));
-                    \file_put_contents($project->path('img.png'), data: $this->twoColorPng(32, height: 16));
+                    \file_put_contents($project->path('img.png'), data: self::twoColorPng(32, height: 16));
                     $service->openFile((string) \realpath($project->path('img.png')));
                     $this->await(static fn (): bool => \str_contains(AnsiUtils::stripAnsiCodes($terminal->getOutput()), '32 × 16'), what: 'the refreshed dimensions');
                 },
@@ -706,5 +694,11 @@ final class IdeImageViewerTest extends TestCase
                 },
             ],
         );
+    }
+
+    /** PNG bytes for a $width×$height image split vertically: left half red, right half blue. */
+    private static function twoColorPng(int $width, int $height): string
+    {
+        return PngFixture::bytes($width, $height, [255, 0, 0], right: [0, 0, 255]);
     }
 }
